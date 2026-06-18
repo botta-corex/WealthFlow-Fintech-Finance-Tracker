@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WealthFlow | Fintech Finance Tracker</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --transition-speed: 0.25s;
+        }
+
+        body {
+            background-color: #f6f8fa;
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            transition: background-color var(--transition-speed), color var(--transition-speed);
+        }
+
+        [data-bs-theme="dark"] body {
+            background-color: #0b0f19;
+        }
+
+        /* Fintech Style Elevation Effects */
+        .fin-card {
+            border: none;
+            border-radius: 16px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
+            transition: transform var(--transition-speed), box-shadow var(--transition-speed);
+        }
+
+        .fin-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.06);
+        }
+
+        .table-responsive {
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        /* Transaction row item states */
+        .tx-income {
+            border-left: 4px solid #198754;
+        }
+
+        .tx-expense {
+            border-left: 4px solid #dc3545;
+        }
+
+        .chart-container {
+            position: relative;
+            margin: auto;
+            height: 260px;
+            width: 100%;
+        }
+    </style>
+</head>
+<body>
+
+    <nav class="navbar navbar-expand-lg bg-body sticky-top border-bottom">
+        <div class="container">
+            <a class="navbar-brand fw-bold text-primary fs-4" href="#" onclick="resetAllFilters()">
+                <i class="fa-solid fa-wallet me-2 text-gradient"></i>WealthFlow
+            </a>
+            
+            <div class="d-flex align-items-center ms-auto">
+                <button class="btn btn-link text-body p-2 me-2" id="themeToggleBtn" onclick="toggleFinTheme()" aria-label="Toggle Display Mode">
+                    <i id="themeIcon" class="fa-solid fa-moon fs-5"></i>
+                </button>
+                <button class="btn btn-primary btn-sm rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#txModal" onclick="prepareAddTx()">
+                    <i class="fa-solid fa-plus me-1"></i> New Entry
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container my-4">
+        
+        <section class="row g-3 mb-4">
+            <div class="col-md-4">
+                <div class="card fin-card p-3 bg-body shadow-sm">
+                    <div class="d-flex align-items-center justify-content-between">
+                        <div>
+                            <h6 class="text-uppercase small text-muted font-monospace fw-bold mb-1">Total Balance</h6>
+                            <h2 class="fw-bold mb-0" id="metricBalance">$0.00</h2>
+                        </div>
+                        <div class="p-3 bg-primary bg-opacity-10 rounded-circle text-primary">
+                            <i class="fa-solid fa-scale-balanced fs-3"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card fin-card p-3 bg-body shadow-sm">
+                    <div class="d-flex align-items-center justify-content-between">
+                        <div>
+                            <h6 class="text-uppercase small text-muted font-monospace fw-bold mb-1">Monthly Income</h6>
+                            <h2 class="fw-bold text-success mb-0" id="metricIncome">$0.00</h2>
+                        </div>
+                        <div class="p-3 bg-success bg-opacity-10 rounded-circle text-success">
+                            <i class="fa-solid fa-arrow-trend-up fs-3"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card fin-card p-3 bg-body shadow-sm">
+                    <div class="d-flex align-items-center justify-content-between">
+                        <div>
+                            <h6 class="text-uppercase small text-muted font-monospace fw-bold mb-1">Monthly Expenses</h6>
+                            <h2 class="fw-bold text-danger mb-0" id="metricExpense">$0.00</h2>
+                        </div>
+                        <div class="p-3 bg-danger bg-opacity-10 rounded-circle text-danger">
+                            <i class="fa-solid fa-arrow-trend-down fs-3"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="row g-4 mb-4">
+            <div class="col-lg-7">
+                <div class="card fin-card p-4 bg-body shadow-sm h-100">
+                    <h5 class="fw-bold mb-3"><i class="fa-solid fa-chart-bar me-2 text-primary"></i>Cash Flow Structure</h5>
+                    <div class="chart-container">
+                        <canvas id="barChartCanvas"></canvas>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-5">
+                <div class="card fin-card p-4 bg-body shadow-sm h-100">
+                    <h5 class="fw-bold mb-3"><i class="fa-solid fa-chart-pie me-2 text-primary"></i>Expense Allocation</h5>
+                    <div class="chart-container">
+                        <canvas id="pieChartCanvas"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="card fin-card p-4 bg-body shadow-sm">
+            <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-4">
+                <h5 class="fw-bold mb-0"><i class="fa-solid fa-list-ol me-2 text-primary"></i>Transaction Ledger</h5>
+                
+                <div class="d-flex gap-2">
+                    <select class="form-select form-select-sm w-auto rounded-pill px-3" id="filterCategory" onchange="renderDashboard()">
+                        <option value="all">All Categories</option>
+                        <option value="Salary">Salary</option>
+                        <option value="Investments">Investments</option>
+                        <option value="Food">Food</option>
+                        <option value="Utilities">Utilities</option>
+                        <option value="Entertainment">Entertainment</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Date</th>
+                            <th>Description</th>
+                            <th>Category</th>
+                            <th>Type</th>
+                            <th class="text-end">Amount</th>
+                            <th class="text-center">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="transactionTableBody">
+                        </tbody>
+                </table>
+            </div>
+
+            <div id="ledgerEmptyState" class="text-center py-5 d-none">
+                <i class="fa-solid fa-receipt display-4 text-muted mb-3 opacity-50"></i>
+                <p class="lead text-muted">No transactions found matching the parameters.</p>
+            </div>
+        </section>
+    </main>
+
+    <div class="modal fade" id="txModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 rounded-4 shadow">
+                <form id="txForm" onsubmit="saveTxForm(event)">
+                    <div class="modal-header">
+                        <h5 class="modal-title fw-bold" id="txModalLabel">Add Transaction</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body p-4">
+                        <input type="hidden" id="formTxId">
+                        
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Transaction Type</label>
+                            <div class="d-flex gap-3">
+                                <input type="radio" class="btn-check" name="txType" id="typeIncome" value="income" checked>
+                                <label class="btn btn-outline-success w-100 rounded-pill" for="typeIncome"><i class="fa-solid fa-circle-arrow-up me-1"></i>Income</label>
+
+                                <input type="radio" class="btn-check" name="txType" id="typeExpense" value="expense">
+                                <label class="btn btn-outline-danger w-100 rounded-pill" for="typeExpense"><i class="fa-solid fa-circle-arrow-down me-1"></i>Expense</label>
+                            </div>
+                        </div>
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label for="txAmount" class="form-label fw-semibold">Amount ($) *</label>
+                                <input type="number" step="0.01" min="0.01" class="form-control" id="txAmount" placeholder="0.00" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="txDate" class="form-label fw-semibold">Date *</label>
+                                <input type="date" class="form-control" id="txDate" required>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="txCategory" class="form-label fw-semibold">Category</label>
+                            <select class="form-select" id="txCategory">
+                                <option value="Salary">Salary</option>
+                                <option value="Investments">Investments</option>
+                                <option value="Food">Food</option>
+                                <option value="Utilities">Utilities</option>
+                                <option value="Entertainment">Entertainment</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+                        <div class="mb-0">
+                            <label for="txDesc" class="form-label fw-semibold">Description *</label>
+                            <input type="text" class="form-control" id="txDesc" placeholder="e.g., Grocery Store" required>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-top-0 p-4 pt-0">
+                        <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary rounded-pill px-4">Confirm Entry</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        let transactions = [];
+        let modalInstance = null;
+        let barChart = null;
+        let pieChart = null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initFinTheme();
+            modalInstance = new bootstrap.Modal(document.getElementById('txModal'));
+            loadDataFromStorage();
+        });
+
+        // 1. LOCAL DATA PERSISTENCE INITIALIZER
+        function loadDataFromStorage() {
+            const data = localStorage.getItem('wealthflow_txs');
+            transactions = data ? JSON.parse(data) : getSeedTransactions();
+            renderDashboard();
+        }
+
+        function saveAndRefresh() {
+            localStorage.setItem('wealthflow_txs', JSON.stringify(transactions));
+            renderDashboard();
+        }
+
+        function getSeedTransactions() {
+            return [
+                { id: 1, type: "income", amount: 4200, date: "2026-06-01", category: "Salary", desc: "Corporate Tech Salary" },
+                { id: 2, type: "expense", amount: 150, date: "2026-06-05", category: "Food", desc: "Whole Foods Market" },
+                { id: 3, type: "expense", amount: 280, date: "2026-06-10", category: "Utilities", desc: "Electric Power Grid Supply" },
+                { id: 4, type: "income", amount: 350, date: "2026-06-12", category: "Investments", desc: "Dividend payout yield" },
+                { id: 5, type: "expense", amount: 90, date: "2026-06-14", category: "Entertainment", desc: "Concert tickets" }
+            ];
+        }
+
+        // 2. CENTRAL RUNTIME RENDERING COMPILER
+        function renderDashboard() {
+            const filterCat = document.getElementById('filterCategory').value;
+            const tableBody = document.getElementById('transactionTableBody');
+            const emptyState = document.getElementById('ledgerEmptyState');
+            
+            tableBody.innerHTML = "";
+
+            // Calculate overall aggregates based on whole database parameters baseline
+            let totalIncome = 0;
+            let totalExpense = 0;
+
+            transactions.forEach(t => {
+                if (t.type === 'income') totalIncome += t.amount;
+                if (t.type === 'expense') totalExpense += t.amount;
+            });
+
+            document.getElementById('metricIncome').innerText = `$${totalIncome.toFixed(2)}`;
+            document.getElementById('metricExpense').innerText = `$${totalExpense.toFixed(2)}`;
+            document.getElementById('metricBalance').innerText = `$${(totalIncome - totalExpense).toFixed(2)}`;
+
+            // Apply targeted UI filter subsets inside view structures
+            const processedList = transactions.filter(t => filterCat === 'all' || t.category === filterCat);
+            
+            // Sort list elements dynamically by operational calendar entry execution dates descending
+            processedList.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+            if (processedList.length === 0) {
+                emptyState.classList.remove('d-none');
+            } else {
+                emptyState.classList.add('d-none');
+                processedList.forEach(t => {
+                    const row = `
+                        <tr class="${t.type === 'income' ? 'tx-income' : 'tx-expense'}">
+                            <td class="font-monospace small">${t.date}</td>
+                            <td class="fw-semibold">${escapeHtml(t.desc)}</td>
+                            <td><span class="badge bg-secondary-subtle text-secondary border rounded-pill px-3">${t.category}</span></td>
+                            <td><span class="text-uppercase small fw-bold text-${t.type === 'income' ? 'success' : 'danger'}">${t.type}</span></td>
+                            <td class="text-end fw-bold text-${t.type === 'income' ? 'success' : 'danger'}">
+                                ${t.type === 'income' ? '+' : '-'}$${t.amount.toFixed(2)}
+                            </td>
+                            <td class="text-center">
+                                <div class="btn-group btn-group-sm">
+                                    <button class="btn btn-link link-secondary p-1" onclick="prepareEditTx(${t.id})" aria-label="Edit Entry"><i class="fa-solid fa-pen-to-square"></i></button>
+                                    <button class="btn btn-link link-danger p-1" onclick="deleteTx(${t.id})" aria-label="Delete Entry"><i class="fa-solid fa-trash-can"></i></button>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                    tableBody.insertAdjacentHTML('beforeend', row);
+                });
+            }
+
+            renderCharts(totalIncome, totalExpense);
+        }
+
+        // 3. CHART.JS INTERACTIVE VISUALIZATIONS LIFECYCLE
+        function renderCharts(income, expense) {
+            // Destroy historical instances safely before re-allocating fresh chart contexts
+            if (barChart) barChart.destroy();
+            if (pieChart) pieChart.destroy();
+
+            const isDark = document.documentElement.getAttribute('data-bs-theme') === 'dark';
+            const gridColor = isDark ? '#2a3547' : '#e2e8f0';
+            const textColor = isDark ? '#94a3b8' : '#64748b';
+
+            // Chart Configuration 1: Monthly Cash Flow (Bar Chart)
+            const ctxBar = document.getElementById('barChartCanvas').getContext('2d');
+            barChart = new Chart(ctxBar, {
+                type: 'bar',
+                data: {
+                    labels: ['Inflow', 'Outflow'],
+                    datasets: [{
+                        data: [income, expense],
+                        backgroundColor: ['#198754', '#dc3545'],
+                        borderRadius: 8,
+                        barThickness: 45
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { grid: { color: gridColor }, ticks: { color: textColor } },
+                        x: { grid: { display: false }, ticks: { color: textColor } }
+                    }
+                }
+            });
+
+            // Aggregate operational category subsets allocations matrix maps
+            const categoriesMap = {};
+            transactions.filter(t => t.type === 'expense').forEach(t => {
+                categoriesMap[t.category] = (categoriesMap[t.category] || 0) + t.amount;
+            });
+
+            // Chart Configuration 2: Expense Allocation (Pie/Doughnut Chart)
+            const ctxPie = document.getElementById('pieChartCanvas').getContext('2d');
+            pieChart = new Chart(ctxPie, {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(categoriesMap),
+                    datasets: [{
+                        data: Object.values(categoriesMap),
+                        backgroundColor: ['#dc3545', '#fd7e14', '#ffc107', '#0dcaf0', '#6f42c1', '#adb5bd']
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'right', labels: { color: textColor, boxWidth: 12 } }
+                    },
+                    cutout: '70%'
+                }
+            });
+        }
+
+        // 4. TRANSACTION MUTATIONS (CRUD INTERFACES)
+        function prepareAddTx() {
+            document.getElementById('txForm').reset();
+            document.getElementById('formTxId').value = "";
+            document.getElementById('txDate').value = new Date().toISOString().split('T')[0];
+            document.getElementById('txModalLabel').innerText = "Record Financial Transaction";
+        }
+
+        function prepareEditTx(id) {
+            const t = transactions.find(item => item.id === id);
+            if (!t) return;
+
+            document.getElementById('formTxId').value = t.id;
+            document.getElementById(`type${t.type.charAt(0).toUpperCase() + t.type.slice(1)}`).checked = true;
+            document.getElementById('txAmount').value = t.amount;
+            document.getElementById('txDate').value = t.date;
+            document.getElementById('txCategory').value = t.category;
+            document.getElementById('txDesc').value = t.desc;
+
+            document.getElementById('txModalLabel').innerText = "Modify Transaction Entry Parameters";
+            modalInstance.show();
+        }
+
+        function saveTxForm(e) {
+            e.preventDefault();
+            const idVal = document.getElementById('formTxId').value;
+            const typeVal = document.querySelector('input[name="txType"]:checked').value;
+            const amountVal = parseFloat(document.getElementById('txAmount').value);
+            const dateVal = document.getElementById('txDate').value;
+            const catVal = document.getElementById('txCategory').value;
+            const descVal = document.getElementById('txDesc').value.trim();
+
+            if (idVal) {
+                const t = transactions.find(item => item.id == idVal);
+                if (t) {
+                    t.type = typeVal;
+                    t.amount = amountVal;
+                    t.date = dateVal;
+                    t.category = catVal;
+                    t.desc = descVal;
+                }
+            } else {
+                const newTx = { id: Date.now(), type: typeVal, amount: amountVal, date: dateVal, category: catVal, desc: descVal };
+                transactions.push(newTx);
+            }
+
+            modalInstance.hide();
+            saveAndRefresh();
+        }
+
+        function deleteTx(id) {
+            if (confirm("Are you sure you want to delete this financial ledger record?")) {
+                transactions = transactions.filter(t => t.id !== id);
+                saveAndRefresh();
+            }
+        }
+
+        function resetAllFilters() {
+            document.getElementById('filterCategory').value = "all";
+            renderDashboard();
+        }
+
+        // 5. TECHNICAL STRUCTURAL THEMING PARSERS
+        function toggleFinTheme() {
+            const root = document.documentElement;
+            const target = root.getAttribute('data-bs-theme') === 'dark' ? 'light' : 'dark';
+            root.setAttribute('data-bs-theme', target);
+            localStorage.setItem('wealthflow_theme', target);
+            updateThemeIcons(target);
+            renderDashboard(); // Re-render graphs to calculate appropriate background rules matching structural layouts
+        }
+
+        function initFinTheme() {
+            const saved = localStorage.getItem('wealthflow_theme') || 'light';
+            document.documentElement.setAttribute('data-bs-theme', saved);
+            updateThemeIcons(saved);
+        }
+
+        function updateThemeIcons(theme) {
+            const icon = document.getElementById('themeIcon');
+            if (theme === 'dark') {
+                icon.className = 'fa-solid fa-sun fs-5 text-warning';
+            } else {
+                icon.className = 'fa-solid fa-moon fs-5';
+            }
+        }
+
+        function escapeHtml(text) {
+            const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
+            return text.replace(/[&<>"']/g, m => map[m]);
+        }
+    </script>
+</body>
+</html>
